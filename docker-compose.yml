@@ -1,0 +1,70 @@
+# Limites da Rinha 2025: soma de todos os serviços <= 1.5 CPU e 350MB.
+# Distribuição atual: nginx 0.15/20MB + api1 0.55/100MB + api2 0.55/100MB + redis 0.25/130MB
+#                   = 1.5 CPU / 350MB
+#
+# Antes de subir, os Payment Processors precisam estar rodando
+# (eles criam a rede externa "payment-processor"). Veja o README.
+
+x-api: &api
+  build: .
+  image: gabrielpr208/Projeto-LP:latest
+  networks:
+    - backend
+    - payment-processor
+  environment:
+    - PORT=8080
+    - PAYMENT_PROCESSOR_URL_DEFAULT=http://payment-processor-default:8080
+    - PAYMENT_PROCESSOR_URL_FALLBACK=http://payment-processor-fallback:8080
+    - WORKERS=10
+  depends_on:
+    - redis
+  deploy:
+    resources:
+      limits:
+        cpus: "0.55"
+        memory: "100MB"
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "9999:9999"
+    networks:
+      - backend
+    depends_on:
+      - api1
+      - api2
+    deploy:
+      resources:
+        limits:
+          cpus: "0.15"
+          memory: "20MB"
+
+  api1:
+    <<: *api
+    hostname: api1
+
+  api2:
+    <<: *api
+    hostname: api2
+
+  # Ainda não usado pelo código (o Store atual é em memória).
+  # Fica aqui pronto para quando implementarem o Store compartilhado.
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+    networks:
+      - backend
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "130MB"
+
+networks:
+  backend:
+    driver: bridge
+  payment-processor:
+    external: true
