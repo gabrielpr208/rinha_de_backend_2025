@@ -7,7 +7,7 @@
 
 x-api: &api
   build: .
-  image: gabrielpr208/Projeto-LP:latest
+  image: gabrielpr208/projeto-lp:latest # nome de imagem Docker precisa ser todo minúsculo
   networks:
     - backend
     - payment-processor

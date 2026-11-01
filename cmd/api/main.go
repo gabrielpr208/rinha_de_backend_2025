@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/seu-usuario/rinha-backend-2025-go/internal/config"
-	"github.com/seu-usuario/rinha-backend-2025-go/internal/httpapi"
-	"github.com/seu-usuario/rinha-backend-2025-go/internal/payment"
-	"github.com/seu-usuario/rinha-backend-2025-go/internal/processor"
-	"github.com/seu-usuario/rinha-backend-2025-go/internal/storage"
-	"github.com/seu-usuario/rinha-backend-2025-go/internal/worker"
+	"github.com/gabrielpr208/Projeto-LP/internal/config"
+	"github.com/gabrielpr208/Projeto-LP/internal/httpapi"
+	"github.com/gabrielpr208/Projeto-LP/internal/payment"
+	"github.com/gabrielpr208/Projeto-LP/internal/processor"
+	"github.com/gabrielpr208/Projeto-LP/internal/storage"
+	"github.com/gabrielpr208/Projeto-LP/internal/worker"
 )
 
 func main() {

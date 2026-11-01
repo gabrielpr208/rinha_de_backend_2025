@@ -28,4 +28,4 @@ logs:
 
 # Imagem para a submissão (precisa ser linux/amd64)
 image:
-	docker buildx build --platform linux/amd64 -t seu-usuario/rinha-backend-2025-go:latest .
+	docker buildx build --platform linux/amd64 -t gabrielpr208/projeto-lp:latest .
