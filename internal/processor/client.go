@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
 // ErrUnavailable indica que o processor respondeu 5xx (ou não respondeu).

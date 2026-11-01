@@ -1,4 +1,3 @@
-// Package payment define os tipos de domínio compartilhados pelo resto da aplicação.
 package payment
 
 import "time"

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
 // Memory é uma implementação em memória, boa para desenvolver e testar.

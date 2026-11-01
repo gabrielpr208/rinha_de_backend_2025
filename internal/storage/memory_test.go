@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
 // Exemplo de teste em Go: arquivo *_test.go, função TestXxx(t *testing.T).

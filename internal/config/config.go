@@ -1,4 +1,3 @@
-// Package config lê as configurações da aplicação a partir de variáveis de ambiente.
 package config
 
 import (

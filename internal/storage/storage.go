@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
 // Store é a interface que o resto do código usa. Trocar a implementação

@@ -7,9 +7,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
-	"github.com/gabrielpr208/Projeto-LP/internal/processor"
-	"github.com/gabrielpr208/Projeto-LP/internal/storage"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/processor"
+	"github.com/gabrielpr208/projeto-lp/internal/storage"
 )
 
 type Pool struct {
@@ -41,7 +41,7 @@ func (p *Pool) Enqueue(req payment.Request) bool {
 
 // Start sobe n goroutines consumindo a fila até o ctx ser cancelado.
 func (p *Pool) Start(ctx context.Context, n int) {
-	for i := 0; i < n; i++ {
+	for range n {
 		go func() {
 			for {
 				select {

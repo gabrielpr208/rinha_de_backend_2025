@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
-	"github.com/gabrielpr208/Projeto-LP/internal/storage"
-	"github.com/gabrielpr208/Projeto-LP/internal/worker"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/storage"
+	"github.com/gabrielpr208/projeto-lp/internal/worker"
 )
 
 type Handler struct {

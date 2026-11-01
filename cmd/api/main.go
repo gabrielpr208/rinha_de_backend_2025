@@ -1,5 +1,3 @@
-// Ponto de entrada da API. Aqui só "montamos as peças": config, storage,
-// clientes dos processors, pool de workers e servidor HTTP.
 package main
 
 import (
@@ -12,12 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gabrielpr208/Projeto-LP/internal/config"
-	"github.com/gabrielpr208/Projeto-LP/internal/httpapi"
-	"github.com/gabrielpr208/Projeto-LP/internal/payment"
-	"github.com/gabrielpr208/Projeto-LP/internal/processor"
-	"github.com/gabrielpr208/Projeto-LP/internal/storage"
-	"github.com/gabrielpr208/Projeto-LP/internal/worker"
+	"github.com/gabrielpr208/projeto-lp/internal/config"
+	"github.com/gabrielpr208/projeto-lp/internal/httpapi"
+	"github.com/gabrielpr208/projeto-lp/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/processor"
+	"github.com/gabrielpr208/projeto-lp/internal/storage"
+	"github.com/gabrielpr208/projeto-lp/internal/worker"
 )
 
 func main() {
