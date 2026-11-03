@@ -1,5 +1,3 @@
-// Package worker processa os pagamentos de forma assíncrona: o handler HTTP
-// só enfileira e responde rápido; goroutines consomem a fila e falam com os processors.
 package worker
 
 import (

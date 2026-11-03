@@ -2,20 +2,17 @@ package payment
 
 import "time"
 
-// Request é o corpo que chega no nosso POST /payments.
 type Request struct {
 	CorrelationID string  `json:"correlationId"`
 	Amount        float64 `json:"amount"`
 }
 
-// ProcessorRequest é o corpo enviado ao POST /payments dos Payment Processors.
 type ProcessorRequest struct {
 	CorrelationID string    `json:"correlationId"`
 	Amount        float64   `json:"amount"`
 	RequestedAt   time.Time `json:"requestedAt"`
 }
 
-// Processor identifica qual Payment Processor processou o pagamento.
 type Processor string
 
 const (
@@ -44,7 +41,6 @@ type Summary struct {
 	Fallback Totals `json:"fallback"`
 }
 
-// ToCents converte reais para centavos arredondando corretamente (19.90 -> 1990).
 func ToCents(amount float64) int64 {
 	if amount < 0 {
 		return int64(amount*100 - 0.5)

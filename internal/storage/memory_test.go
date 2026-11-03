@@ -8,8 +8,6 @@ import (
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
-// Exemplo de teste em Go: arquivo *_test.go, função TestXxx(t *testing.T).
-// Rode com: go test ./...
 func TestMemorySummaryFiltersByTime(t *testing.T) {
 	ctx := context.Background()
 	m := NewMemory()
