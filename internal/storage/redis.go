@@ -17,9 +17,19 @@ func NewSharedMemory(client *redis.Client) *SharedMemory {
 }
 
 func (sm *SharedMemory) Save(ctx context.Context, r payment.Record) error {
-	processorKey := "payments:" + string(r.Processor)
+	processorKey := createKeyName(r.Processor)
 	score := float64(r.RequestedAt.UnixMilli())
 	value := strconv.FormatInt(r.AmountCents, 10) + "_" + r.CorrelationID
 
 	return sm.rdb.ZAdd(ctx, processorKey, redis.Z{Score: score, Member: value}).Err()
+}
+
+func (sm *SharedMemory) Purge(ctx context.Context) error {
+	key1 := createKeyName(payment.Default)
+	key2 := createKeyName(payment.Fallback)
+	return sm.rdb.Del(ctx, key1, key2).Err()
+}
+
+func createKeyName(processor payment.Processor) string {
+	return "payments:" + string(processor)
 }

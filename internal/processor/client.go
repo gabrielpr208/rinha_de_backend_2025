@@ -1,4 +1,3 @@
-// Package processor é o cliente HTTP dos Payment Processors (default e fallback).
 package processor
 
 import (
