@@ -9,6 +9,7 @@ type Config struct {
 	Port                 string // porta HTTP da instância (o nginx expõe a 9999)
 	DefaultProcessorURL  string
 	FallbackProcessorURL string
+	RedisAddress         string
 	Workers              int // quantas goroutines consomem a fila de pagamentos
 	QueueSize            int // capacidade do canal de pagamentos pendentes
 }
@@ -18,6 +19,7 @@ func Load() Config {
 		Port:                 getEnv("PORT", "8080"),
 		DefaultProcessorURL:  getEnv("PAYMENT_PROCESSOR_URL_DEFAULT", "http://localhost:8001"),
 		FallbackProcessorURL: getEnv("PAYMENT_PROCESSOR_URL_FALLBACK", "http://localhost:8002"),
+		RedisAddress:         getEnv("REDIS_ADDRESS", "localhost:6379"),
 		Workers:              getEnvInt("WORKERS", 10),
 		QueueSize:            getEnvInt("QUEUE_SIZE", 10000),
 	}

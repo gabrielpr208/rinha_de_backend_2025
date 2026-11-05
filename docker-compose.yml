@@ -1,9 +1,6 @@
 # Limites da Rinha 2025: soma de todos os serviços <= 1.5 CPU e 350MB.
 # Distribuição atual: nginx 0.15/20MB + api1 0.55/100MB + api2 0.55/100MB + redis 0.25/130MB
 #                   = 1.5 CPU / 350MB
-#
-# Antes de subir, os Payment Processors precisam estar rodando
-# (eles criam a rede externa "payment-processor"). Veja o README.
 
 x-api: &api
   build: .
@@ -15,6 +12,7 @@ x-api: &api
     - PORT=8080
     - PAYMENT_PROCESSOR_URL_DEFAULT=http://payment-processor-default:8080
     - PAYMENT_PROCESSOR_URL_FALLBACK=http://payment-processor-fallback:8080
+    - REDIS_ADDRESS=redis:6379
     - WORKERS=10
   depends_on:
     - redis
@@ -45,13 +43,9 @@ services:
   api1:
     <<: *api
     hostname: api1
-
   api2:
     <<: *api
     hostname: api2
-
-  # Ainda não usado pelo código (o Store atual é em memória).
-  # Fica aqui pronto para quando implementarem o Store compartilhado.
   redis:
     image: redis:7-alpine
     command: redis-server --save "" --appendonly no

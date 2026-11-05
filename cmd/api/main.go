@@ -16,6 +16,7 @@ import (
 	"github.com/gabrielpr208/projeto-lp/internal/processor"
 	"github.com/gabrielpr208/projeto-lp/internal/storage"
 	"github.com/gabrielpr208/projeto-lp/internal/worker"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -25,8 +26,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// TODO: trocar por um Store compartilhado entre as instâncias (Redis, Postgres...).
-	store := storage.NewMemory()
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddress})
+	defer rdb.Close()
+	store := storage.NewSharedMemory(rdb)
 
 	def := processor.NewClient(payment.Default, cfg.DefaultProcessorURL)
 	fallback := processor.NewClient(payment.Fallback, cfg.FallbackProcessorURL)

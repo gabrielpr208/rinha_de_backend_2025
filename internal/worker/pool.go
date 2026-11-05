@@ -66,7 +66,7 @@ func (p *Pool) process(ctx context.Context, req payment.Request) {
 	pr := payment.ProcessorRequest{
 		CorrelationID: req.CorrelationID,
 		Amount:        req.Amount,
-		RequestedAt:   time.Now().UTC(),
+		RequestedAt:   time.Now().UTC().Truncate(time.Millisecond),
 	}
 
 	for _, c := range []*processor.Client{p.def, p.fallback} {
