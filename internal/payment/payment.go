@@ -47,3 +47,28 @@ func ToCents(amount float64) int64 {
 	}
 	return int64(amount*100 + 0.5)
 }
+
+// Valida o UUID(exemplo de UUID válido: 123e4567-e89b-12d3-a456-426655440000)
+func IsValidUUID(s string) bool {
+
+	if len(s) != 36 {
+		return false
+	}
+
+	for i := 0; i < len(s); i++ {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if s[i] != '-' {
+				return false
+			}
+		} else {
+			isHex := ('0' <= s[i] && s[i] <= '9') || ('a' <= s[i] && s[i] <= 'f') || ('A' <= s[i] && s[i] <= 'F')
+			if !(isHex) {
+				return false
+			}
+		}
+
+	}
+
+	return true
+
+}
