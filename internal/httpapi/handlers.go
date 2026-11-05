@@ -31,9 +31,12 @@ func (h *Handler) createPayment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "json inválido", http.StatusBadRequest)
 		return
 	}
-	// TODO: validar se correlationId é um UUID de verdade.
-	if req.CorrelationID == "" || req.Amount <= 0 {
-		http.Error(w, "correlationId e amount são obrigatórios", http.StatusUnprocessableEntity)
+	if !payment.IsValidUUID(req.CorrelationID) {
+		http.Error(w, "correlationId inválido", http.StatusUnprocessableEntity)
+		return
+	}
+	if req.Amount <= 0 {
+		http.Error(w, "amount inválido", http.StatusUnprocessableEntity)
 		return
 	}
 	if !h.pool.Enqueue(req) {
