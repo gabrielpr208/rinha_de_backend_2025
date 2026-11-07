@@ -10,6 +10,14 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+type summaryTestCase struct {
+	name    string
+	records []payment.Record
+	from    *time.Time
+	to      *time.Time
+	want    payment.Summary
+}
+
 func TestSharedMemorySave(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		sm, mr := newTestSharedMemory(t)
@@ -22,6 +30,32 @@ func TestSharedMemorySave(t *testing.T) {
 
 		assertSave(t, sm, mr, payment.Fallback)
 	})
+}
+
+func TestSharedMemorySummary(t *testing.T) {
+	testCases := getSummaryTestCases()
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			sm, _ := newTestSharedMemory(t)
+
+			err := saveRecords(sm, testCase.records)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := sm.Summary(context.Background(), testCase.from, testCase.to)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got != testCase.want {
+				t.Errorf("Summary is inconsistent. Got: %v; Expected: %v", got, testCase.want)
+			}
+		})
+	}
 }
 
 func TestCalculateTotalAmount(t *testing.T) {
@@ -48,7 +82,7 @@ func TestCalculateTotalAmount(t *testing.T) {
 			}
 
 			if !testCase.wantError && err != nil {
-				t.Fatalf("Didn't expect error, got: %v", err)
+				t.Fatalf("Didn't expect error, got: %+v", err)
 			}
 
 			if got != testCase.want {
@@ -101,5 +135,49 @@ func assertSave(t *testing.T, sm *SharedMemory, mr *miniredis.Miniredis, process
 
 	if score != want {
 		t.Errorf("got score %v, wanted %v", score, want)
+	}
+}
+
+func saveRecords(sm *SharedMemory, records []payment.Record) error {
+	for _, record := range records {
+		err := sm.Save(context.Background(), record)
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func getSummaryTestCases() []summaryTestCase {
+	return []summaryTestCase{
+		{
+			name: "All records inside window",
+			records: []payment.Record{
+				{CorrelationID: "1", AmountCents: 2000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 6, 10, 0, 0, 0, time.UTC)},
+				{CorrelationID: "2", AmountCents: 1000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 7, 10, 0, 0, 0, time.UTC)},
+				{CorrelationID: "3", AmountCents: 3000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 8, 10, 0, 0, 0, time.UTC)},
+				{CorrelationID: "4", AmountCents: 200, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 9, 10, 0, 0, 0, time.UTC)},
+				{CorrelationID: "5", AmountCents: 100, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 10, 10, 0, 0, 0, time.UTC)},
+				{CorrelationID: "6", AmountCents: 300, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 11, 10, 0, 0, 0, time.UTC)},
+				{CorrelationID: "7", AmountCents: 400, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 12, 10, 0, 0, 0, time.UTC)},
+			},
+			from: new(time.Date(2025, 11, 5, 10, 0, 0, 0, time.UTC)),
+			to:   new(time.Date(2025, 11, 13, 10, 0, 0, 0, time.UTC)),
+			want: payment.Summary{
+				Default: payment.Totals{
+					TotalRequests: 3,
+					TotalAmount:   60.0,
+				},
+				Fallback: payment.Totals{
+					TotalRequests: 4,
+					TotalAmount:   10.0,
+				},
+			},
+		},
+		{
+			name: "Empty",
+		},
 	}
 }
