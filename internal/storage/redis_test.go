@@ -18,6 +18,11 @@ type summaryTestCase struct {
 	want    payment.Summary
 }
 
+type purgeTestCase struct {
+	name    string
+	records []payment.Record
+}
+
 func newTestSharedMemory(t *testing.T) (*SharedMemory, *miniredis.Miniredis) {
 	t.Helper()
 
@@ -66,6 +71,91 @@ func TestSharedMemorySummary(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSharedMemoryPurge(t *testing.T) {
+	testCases := getPurgeTestCases()
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			sm, mr := newTestSharedMemory(t)
+
+			err := saveRecords(sm, testCase.records)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = sm.Purge(context.Background())
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if mr.Exists("payments:default") {
+				t.Error("Key payments:default was not deleted after purge")
+			}
+
+			if mr.Exists("payments:fallback") {
+				t.Error("Key payments:fallback was not deleted after purge")
+			}
+		})
+	}
+}
+
+func TestSharedMemoryRedisError(t *testing.T) {
+	ctx := context.Background()
+	t.Run("Save", func(t *testing.T) {
+		sm, mr := newTestSharedMemory(t)
+
+		mr.SetError("Boom")
+
+		err := sm.Save(ctx, payment.Record{CorrelationID: "1", AmountCents: 2000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 6, 10, 0, 0, 0, time.UTC)})
+
+		if err == nil {
+			t.Fatal("Expected error, but didn't get one")
+		}
+	})
+
+	t.Run("Summary with Redis down", func(t *testing.T) {
+		sm, mr := newTestSharedMemory(t)
+
+		mr.SetError("Boom")
+
+		_, err := sm.Summary(ctx, nil, nil)
+
+		if err == nil {
+			t.Fatal("Expected error, but didn't get one")
+		}
+	})
+
+	t.Run("Summary with invalid fallback members", func(t *testing.T) {
+		sm, mr := newTestSharedMemory(t)
+
+		_, err := mr.ZAdd("payments:fallback", 1, "x_x")
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = sm.Summary(ctx, nil, nil)
+
+		if err == nil {
+			t.Fatal("Expected error, but didn't get one")
+		}
+	})
+
+	t.Run("Purge", func(t *testing.T) {
+		sm, mr := newTestSharedMemory(t)
+
+		mr.SetError("Boom")
+
+		err := sm.Purge(ctx)
+
+		if err == nil {
+			t.Fatal("Expected error, but didn't get one")
+		}
+	})
 }
 
 func TestCalculateTotalAmount(t *testing.T) {
@@ -256,6 +346,29 @@ func getSummaryTestCases() []summaryTestCase {
 					TotalAmount:   3.0,
 				},
 			},
+		},
+	}
+}
+
+func getPurgeTestCases() []purgeTestCase {
+	return []purgeTestCase{
+		{
+			name: "Records in both processors",
+			records: []payment.Record{
+				{CorrelationID: "1", AmountCents: 1000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 10, 8, 0, 0, 0, time.UTC)},
+				{CorrelationID: "2", AmountCents: 2000, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 10, 10, 0, 0, 0, time.UTC)},
+			},
+		},
+		{
+			name:    "Records only in default",
+			records: []payment.Record{{CorrelationID: "1", AmountCents: 1000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 10, 8, 0, 0, 0, time.UTC)}},
+		},
+		{
+			name:    "Records only in fallback",
+			records: []payment.Record{{CorrelationID: "1", AmountCents: 1000, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 10, 8, 0, 0, 0, time.UTC)}},
+		},
+		{
+			name: "Both without records",
 		},
 	}
 }
