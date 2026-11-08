@@ -4,7 +4,9 @@ Backend em Go que intermedia pagamentos entre o cliente e dois Payment Processor
 (`default`, taxa menor, e `fallback`, taxa maior), conforme as
 [instruções da Rinha 2025](https://github.com/zanfranceschi/rinha-de-backend-2025).
 
-Só usa a biblioteca padrão do Go (`net/http`, `encoding/json`, goroutines e channels).
+Usa a biblioteca padrão do Go (`net/http`, `encoding/json`, goroutines e channels) e, como
+dependências externas, o cliente [`go-redis`](https://github.com/redis/go-redis) e, só nos
+testes, o [`miniredis`](https://github.com/alicebob/miniredis).
 
 ## Arquitetura
 
@@ -12,7 +14,7 @@ Só usa a biblioteca padrão do Go (`net/http`, `encoding/json`, goroutines e ch
 k6 ──► nginx :9999 ──► api1 :8080 ─┐
                    └─► api2 :8080 ─┼──► payment-processor-default:8080
                                    └──► payment-processor-fallback:8080
-                     (redis: armazenamento compartilhado — a implementar)
+                     (api1 e api2 salvam os pagamentos no redis :6379, compartilhado)
 ```
 
 Fluxo de um pagamento:
@@ -31,7 +33,7 @@ internal/payment/          tipos de domínio (Request, Record, Summary...)
 internal/httpapi/          handlers HTTP (rotas do desafio)
 internal/worker/           fila + pool de workers  ← estratégia principal mora aqui
 internal/processor/        cliente HTTP dos Payment Processors (pay + health-check)
-internal/storage/          interface Store + implementação em memória
+internal/storage/          interface Store + implementação Redis (SharedMemory) e em memória
 Dockerfile                 build multi-stage, imagem final FROM scratch
 docker-compose.yml         nginx + 2 APIs + redis, com limites de CPU/memória
 nginx.conf                 load balancer na porta 9999
@@ -42,7 +44,7 @@ por este módulo.
 
 ## Pré-requisitos
 
-- Go 1.24+
+- Go 1.26+
 - Docker e Docker Compose
 - O repositório oficial da Rinha clonado em algum lugar (para os Payment Processors e o teste k6)
 
@@ -63,7 +65,10 @@ Eles ficam acessíveis em http://localhost:8001 (default) e http://localhost:800
 
 **2a. Desenvolvimento rápido (sem Docker para a API):**
 
+A API precisa de um Redis em `localhost:6379` (ou no endereço da variável `REDIS_ADDRESS`):
+
 ```bash
+docker run -d --name redis -p 6379:6379 redis:7-alpine
 make run    # equivale a: go run ./cmd/api  → escuta em :8080
 ```
 
@@ -96,12 +101,18 @@ curl -X PUT localhost:8001/admin/configurations/failure \
 
 ## Próximos passos (TODOs no código)
 
-- [ ] **Store compartilhado.** O `Store` em memória dá summary inconsistente com 2 instâncias.
-      Implementar `internal/storage/redis.go` (ou Postgres) satisfazendo a interface `Store`.
 - [ ] **Health-check.** Usar `GET /payments/service-health` para escolher o processor.
       Limite: 1 chamada a cada 5s por processor, e são duas instâncias — só uma deve consultar
-      (ou compartilhem o resultado via Redis).
-- [ ] **Retry com backoff** em `worker.process` em vez do `Sleep` fixo.
-- [ ] **Validar UUID** do `correlationId`.
+      e guardar o resultado no Redis para a outra ler.
+- [ ] **Retry com backoff** em `worker.process` em vez do `Sleep` fixo de 50ms.
+- [ ] **Esperar o `default` antes de usar o `fallback`.** O fallback cobra taxa maior; se o default
+      está só lento ou instável, pode valer reenfileirar e esperar em vez de mandar para o fallback.
+- [ ] **Tratar respostas 4xx** em `processor.Pay`. Hoje qualquer 4xx (ex.: 422 de `correlationId`
+      duplicado) conta como falha: o worker tenta o fallback e, se ele também recusar,
+      reenfileira o pagamento sem fim.
+- [ ] **Otimizar o summary no Redis.** `SharedMemory.Summary` traz todos os membros do sorted set
+      com `ZRANGE` e soma em Go. Com muitos pagamentos isso pesa; considerar somar no próprio
+      Redis (script Lua) e buscar as duas chaves num pipeline.
 - [ ] **Ajustar** timeouts do cliente HTTP, número de workers e tamanho da fila.
-- [ ] Mais testes (`go test ./...`).
+- [ ] **Mais testes.** O `storage` já tem testes; faltam `httpapi` (handlers com `httptest`),
+      `worker` e `processor`.
