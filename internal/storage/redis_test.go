@@ -18,6 +18,16 @@ type summaryTestCase struct {
 	want    payment.Summary
 }
 
+func newTestSharedMemory(t *testing.T) (*SharedMemory, *miniredis.Miniredis) {
+	t.Helper()
+
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+
+	return NewSharedMemory(rdb), mr
+}
+
 func TestSharedMemorySave(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		sm, mr := newTestSharedMemory(t)
@@ -52,7 +62,7 @@ func TestSharedMemorySummary(t *testing.T) {
 			}
 
 			if got != testCase.want {
-				t.Errorf("Summary is inconsistent. Got: %v; Expected: %v", got, testCase.want)
+				t.Errorf("Summary is inconsistent. Got: %+v; Expected: %+v", got, testCase.want)
 			}
 		})
 	}
@@ -90,16 +100,6 @@ func TestCalculateTotalAmount(t *testing.T) {
 			}
 		})
 	}
-}
-
-func newTestSharedMemory(t *testing.T) (*SharedMemory, *miniredis.Miniredis) {
-	t.Helper()
-
-	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	t.Cleanup(func() { _ = rdb.Close() })
-
-	return NewSharedMemory(rdb), mr
 }
 
 func assertSave(t *testing.T, sm *SharedMemory, mr *miniredis.Miniredis, processor payment.Processor) {
@@ -151,20 +151,22 @@ func saveRecords(sm *SharedMemory, records []payment.Record) error {
 }
 
 func getSummaryTestCases() []summaryTestCase {
+	standardRecords := []payment.Record{
+		{CorrelationID: "1", AmountCents: 2000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 6, 10, 0, 0, 0, time.UTC)},
+		{CorrelationID: "2", AmountCents: 1000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 7, 10, 0, 0, 0, time.UTC)},
+		{CorrelationID: "3", AmountCents: 3000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 8, 10, 0, 0, 0, time.UTC)},
+		{CorrelationID: "4", AmountCents: 200, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 9, 10, 0, 0, 0, time.UTC)},
+		{CorrelationID: "5", AmountCents: 100, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 10, 10, 0, 0, 0, time.UTC)},
+		{CorrelationID: "6", AmountCents: 300, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 11, 10, 0, 0, 0, time.UTC)},
+		{CorrelationID: "7", AmountCents: 400, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 12, 10, 0, 0, 0, time.UTC)},
+	}
+
 	return []summaryTestCase{
 		{
-			name: "All records inside window",
-			records: []payment.Record{
-				{CorrelationID: "1", AmountCents: 2000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 6, 10, 0, 0, 0, time.UTC)},
-				{CorrelationID: "2", AmountCents: 1000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 7, 10, 0, 0, 0, time.UTC)},
-				{CorrelationID: "3", AmountCents: 3000, Processor: payment.Default, RequestedAt: time.Date(2025, 11, 8, 10, 0, 0, 0, time.UTC)},
-				{CorrelationID: "4", AmountCents: 200, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 9, 10, 0, 0, 0, time.UTC)},
-				{CorrelationID: "5", AmountCents: 100, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 10, 10, 0, 0, 0, time.UTC)},
-				{CorrelationID: "6", AmountCents: 300, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 11, 10, 0, 0, 0, time.UTC)},
-				{CorrelationID: "7", AmountCents: 400, Processor: payment.Fallback, RequestedAt: time.Date(2025, 11, 12, 10, 0, 0, 0, time.UTC)},
-			},
-			from: new(time.Date(2025, 11, 5, 10, 0, 0, 0, time.UTC)),
-			to:   new(time.Date(2025, 11, 13, 10, 0, 0, 0, time.UTC)),
+			name:    "All records inside window",
+			records: standardRecords,
+			from:    new(time.Date(2025, 11, 5, 10, 0, 0, 0, time.UTC)),
+			to:      new(time.Date(2025, 11, 13, 10, 0, 0, 0, time.UTC)),
 			want: payment.Summary{
 				Default: payment.Totals{
 					TotalRequests: 3,
@@ -178,6 +180,82 @@ func getSummaryTestCases() []summaryTestCase {
 		},
 		{
 			name: "Empty",
+		},
+		{
+			name:    "Some records inside window",
+			records: standardRecords,
+			from:    new(time.Date(2025, 11, 7, 12, 0, 0, 0, time.UTC)),
+			to:      new(time.Date(2025, 11, 10, 12, 0, 0, 0, time.UTC)),
+			want: payment.Summary{
+				Default: payment.Totals{
+					TotalRequests: 1,
+					TotalAmount:   30.0,
+				},
+				Fallback: payment.Totals{
+					TotalRequests: 2,
+					TotalAmount:   3.0,
+				},
+			},
+		},
+		{
+			name:    "From nil, to nil",
+			records: standardRecords,
+			want: payment.Summary{
+				Default: payment.Totals{
+					TotalRequests: 3,
+					TotalAmount:   60.0,
+				},
+				Fallback: payment.Totals{
+					TotalRequests: 4,
+					TotalAmount:   10.0,
+				},
+			},
+		},
+		{
+			name:    "Payments made exactly at the same time as from and to",
+			records: standardRecords,
+			from:    new(time.Date(2025, 11, 6, 10, 0, 0, 0, time.UTC)),
+			to:      new(time.Date(2025, 11, 11, 10, 0, 0, 0, time.UTC)),
+			want: payment.Summary{
+				Default: payment.Totals{
+					TotalRequests: 3,
+					TotalAmount:   60.0,
+				},
+				Fallback: payment.Totals{
+					TotalRequests: 3,
+					TotalAmount:   6.0,
+				},
+			},
+		},
+		{
+			name:    "Only from",
+			records: standardRecords,
+			from:    new(time.Date(2025, 11, 8, 8, 0, 0, 0, time.UTC)),
+			want: payment.Summary{
+				Default: payment.Totals{
+					TotalRequests: 1,
+					TotalAmount:   30.0,
+				},
+				Fallback: payment.Totals{
+					TotalRequests: 4,
+					TotalAmount:   10.0,
+				},
+			},
+		},
+		{
+			name:    "Only to",
+			records: standardRecords,
+			to:      new(time.Date(2025, 11, 10, 12, 0, 0, 0, time.UTC)),
+			want: payment.Summary{
+				Default: payment.Totals{
+					TotalRequests: 3,
+					TotalAmount:   60.0,
+				},
+				Fallback: payment.Totals{
+					TotalRequests: 2,
+					TotalAmount:   3.0,
+				},
+			},
 		},
 	}
 }
