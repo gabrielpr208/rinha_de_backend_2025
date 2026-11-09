@@ -12,7 +12,6 @@ import (
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
-// ErrUnavailable indica que o processor respondeu 5xx (ou não respondeu).
 var ErrUnavailable = errors.New("payment processor indisponível")
 
 type Client struct {
@@ -38,7 +37,6 @@ func NewClient(name payment.Processor, baseURL string) *Client {
 	}
 }
 
-// Pay envia o pagamento. Retorna nil apenas se o processor respondeu 2xx.
 func (c *Client) Pay(ctx context.Context, req payment.ProcessorRequest) error {
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -68,14 +66,11 @@ func (c *Client) Pay(ctx context.Context, req payment.ProcessorRequest) error {
 	}
 }
 
-// HealthStatus é a resposta de GET /payments/service-health.
 type HealthStatus struct {
 	Failing         bool `json:"failing"`
 	MinResponseTime int  `json:"minResponseTime"`
 }
 
-// Health consulta o health-check. Lembrete: limite de 1 chamada a cada 5s
-// por processor — e são DUAS instâncias da API. Coordenem quem chama.
 func (c *Client) Health(ctx context.Context) (HealthStatus, error) {
 	var hs HealthStatus
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/payments/service-health", nil)

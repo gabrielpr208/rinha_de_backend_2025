@@ -21,8 +21,6 @@ import (
 
 func main() {
 	cfg := config.Load()
-
-	// ctx é cancelado quando o container recebe SIGTERM (docker compose down) ou Ctrl+C.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

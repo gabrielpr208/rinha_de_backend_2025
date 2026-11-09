@@ -8,11 +8,6 @@ import (
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
-// Memory é uma implementação em memória, boa para desenvolver e testar.
-//
-// ATENÇÃO: ela NÃO serve para a versão final. Com duas instâncias da API
-// atrás do nginx, cada uma teria seus próprios dados e o /payments-summary
-// sairia inconsistente. Implementem um Store compartilhado (ex.: redis.go).
 type Memory struct {
 	mu      sync.RWMutex
 	records []payment.Record

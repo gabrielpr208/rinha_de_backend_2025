@@ -26,8 +26,6 @@ func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store
 	}
 }
 
-// Enqueue tenta colocar o pagamento na fila sem bloquear.
-// Retorna false se a fila estiver cheia.
 func (p *Pool) Enqueue(req payment.Request) bool {
 	select {
 	case p.queue <- req:
@@ -37,7 +35,6 @@ func (p *Pool) Enqueue(req payment.Request) bool {
 	}
 }
 
-// Start sobe n goroutines consumindo a fila até o ctx ser cancelado.
 func (p *Pool) Start(ctx context.Context, n int) {
 	for range n {
 		go func() {
@@ -85,7 +82,6 @@ func (p *Pool) process(ctx context.Context, req payment.Request) {
 		return
 	}
 
-	// Nenhum processor aceitou: tenta de novo mais tarde.
 	time.Sleep(50 * time.Millisecond) // TODO: backoff de verdade
 	if !p.Enqueue(req) {
 		log.Printf("fila cheia, pagamento %s descartado", req.CorrelationID)

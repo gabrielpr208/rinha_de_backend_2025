@@ -20,9 +20,6 @@ const (
 	Fallback Processor = "fallback"
 )
 
-// Record é o que guardamos depois que um processor aceitou o pagamento.
-// O valor fica em centavos (int64) para a soma do summary não acumular
-// erro de ponto flutuante — inconsistência no summary gera penalidade.
 type Record struct {
 	CorrelationID string
 	AmountCents   int64
@@ -30,7 +27,6 @@ type Record struct {
 	RequestedAt   time.Time
 }
 
-// Totals e Summary formam a resposta do GET /payments-summary.
 type Totals struct {
 	TotalRequests int64   `json:"totalRequests"`
 	TotalAmount   float64 `json:"totalAmount"`
@@ -48,7 +44,6 @@ func ToCents(amount float64) int64 {
 	return int64(amount*100 + 0.5)
 }
 
-// Valida o UUID(exemplo de UUID válido: 123e4567-e89b-12d3-a456-426655440000)
 func IsValidUUID(s string) bool {
 
 	if len(s) != 36 {
