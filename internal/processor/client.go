@@ -12,7 +12,15 @@ import (
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 )
 
-var ErrUnavailable = errors.New("payment processor indisponível")
+var (
+	// ErrUnavailable: falha de rede, timeout ou 5xx. Vale tentar de novo ou usar outro processor.
+	ErrUnavailable = errors.New("payment processor indisponível")
+	// ErrDuplicate: 422, o processor já tem um pagamento com esse correlationId.
+	// Acontece quando uma tentativa anterior deu timeout mas foi processada mesmo assim.
+	ErrDuplicate = errors.New("payment processor já processou esse correlationId")
+	// ErrRejected: outros 4xx (ex.: 400 por payload inválido). Tentar de novo não resolve.
+	ErrRejected = errors.New("payment processor recusou o pagamento")
+)
 
 type Client struct {
 	Name    payment.Processor
@@ -59,10 +67,10 @@ func (c *Client) Pay(ctx context.Context, req payment.ProcessorRequest) error {
 		return nil
 	case resp.StatusCode >= 500:
 		return fmt.Errorf("%w: status %d", ErrUnavailable, resp.StatusCode)
+	case resp.StatusCode == http.StatusUnprocessableEntity:
+		return fmt.Errorf("%w: %s, status %d", ErrDuplicate, c.Name, resp.StatusCode)
 	default:
-		// 4xx: provavelmente pagamento duplicado ou payload inválido.
-		// TODO: decidir o que fazer (ex.: 422 com correlationId já existente).
-		return fmt.Errorf("processor %s recusou: status %d", c.Name, resp.StatusCode)
+		return fmt.Errorf("%w: %s, status %d", ErrRejected, c.Name, resp.StatusCode)
 	}
 }
 
