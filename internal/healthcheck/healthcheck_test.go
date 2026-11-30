@@ -21,7 +21,7 @@ func TestTryLock(t *testing.T) {
 	})
 
 	t.Run("Lock does not block other processor", func(t *testing.T){
-		rdb, mr := newTestClients(t)
+		rdb, _ := newTestClients(t)
 
 		assertTryLock(t, rdb, payment.Default, "api1", true)
 		assertTryLock(t, rdb, payment.Fallback, "api2", true)
@@ -37,7 +37,7 @@ func assertTryLock(t *testing.T, rdb *redis.Client, processor payment.Processor,
 		t.Fatal(err)
 	}
 
-	if !won {
+	if won != want {
 		t.Errorf("tryLock(%s): expected %t, got %t", api, want, won)
 	}
 }

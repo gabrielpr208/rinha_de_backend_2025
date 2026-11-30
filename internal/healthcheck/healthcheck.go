@@ -4,12 +4,57 @@ import (
 	"context"
 	"time"
 
+	"github.com/gabrielpr208/projeto-lp/internal/config"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/processor"
 	"github.com/redis/go-redis/v9"
 )
 
-const lockTTL = 5500 * time.Millisecond
+const (
+	lockTTL = 5500 * time.Millisecond
+	statusTTL = 15 * time.Second
+)
 
-func tryLock(ctx context.Context, rdb *redis.Client, processor payment.Processor, api string) (bool, error) {
-	return rdb.SetNX(ctx, "health:lock:"+string(processor), api, lockTTL).Result()
+type Status struct {
+	processor.HealthStatus
+	CheckedAt int64 `json:"checkedAt"`
+}
+
+type Checker struct {
+	rdb *redis.Client
+	instanceID string
+	clients []*processor.Client
+}
+
+func NewChecker(rdb *redis.Client, instanceID string, clients ...*processor.Client) *Checker {
+	return &Checker{rdb: rdb, instanceID: instanceID, clients: clients}
+}
+
+func tryLock(ctx context.Context, rdb *redis.Client, name payment.Processor, instanceID string) (bool, error) {
+	return rdb.SetNX(ctx, "health:lock:"+string(name), instanceID, lockTTL).Result()
+}
+
+func (c *Checker) SaveHealthCheck(ctx context.Context, client *processor.Client) error {
+	won, err := tryLock(ctx, c.rdb, client.Name, c.instanceID)
+
+	if err != nil || !won {
+		return err
+	}
+
+	hs, err := client.Health(ctx)
+
+	if err != nil {
+		return err
+	}
+
+	data, err := json.Marshal(Status{
+		HealthStatus: hs,
+		CheckedAt:    time.Now().UnixMilli(),
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return c.rdb.Set(ctx, "health:status:"+string(client.Name), data, statusTTL).Err()
 }
