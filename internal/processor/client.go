@@ -82,8 +82,11 @@ func (c *Client) Health(ctx context.Context) (HealthStatus, error) {
 		return hs, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusTooManyRequests {
+	switch {
+	case resp.StatusCode == http.StatusTooManyRequests:
 		return hs, errors.New("health-check: 429 too many requests")
+	case resp.StatusCode >= 500:
+		return hs, fmt.Errorf("health-check: status %d", resp.StatusCode)
 	}
 	err = json.NewDecoder(resp.Body).Decode(&hs)
 	return hs, err

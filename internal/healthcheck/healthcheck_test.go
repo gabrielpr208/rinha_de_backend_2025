@@ -11,39 +11,34 @@ import (
 )
 
 func TestTryLock(t *testing.T) {
-	ctx := context.Background()
-	rdb, mr := newTestClients(t)
+	t.Run("Lock is acquired when no other lock exists", func(t *testing.T) {
+		rdb, mr := newTestClients(t)
 
-	won, err := tryLock(ctx, rdb, payment.Default, "api1")
+		assertTryLock(t, rdb, payment.Default, "api1", true)
+		assertTryLock(t, rdb, payment.Default, "api2", false)
+		mr.FastForward(6 * time.Second)
+		assertTryLock(t, rdb, payment.Default, "api2", true)
+	})
 
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Run("Lock does not block other processor", func(t *testing.T){
+		rdb, mr := newTestClients(t)
 
-	if !won {
-		t.Error("api1 should have won the lock, but didn't")
-	}
+		assertTryLock(t, rdb, payment.Default, "api1", true)
+		assertTryLock(t, rdb, payment.Fallback, "api2", true)
+	})
+}
 
-	won, err = tryLock(ctx, rdb, payment.Default, "api2")
+func assertTryLock(t *testing.T, rdb *redis.Client, processor payment.Processor, api string, want bool) {
+	t.Helper()
 
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if won {
-		t.Error("api2 shouldn't have won the lock, but did")
-	}
-
-	mr.FastForward(6 * time.Second)
-
-	won, err = tryLock(ctx, rdb, payment.Default, "api2")
+	won, err := tryLock(context.Background(), rdb, processor, api)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if !won {
-		t.Error("api2 should have won the lock after timeout, but didn't")
+		t.Errorf("tryLock(%s): expected %t, got %t", api, want, won)
 	}
 }
 
