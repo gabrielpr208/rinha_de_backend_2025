@@ -107,9 +107,10 @@ curl -X PUT localhost:8001/admin/configurations/failure \
 - [ ] **Retry com backoff** em `worker.process` em vez do `Sleep` fixo de 50ms.
 - [ ] **Esperar o `default` antes de usar o `fallback`.** O fallback cobra taxa maior; se o default
       está só lento ou instável, pode valer reenfileirar e esperar em vez de mandar para o fallback.
-- [ ] **Tratar respostas 4xx** em `processor.Pay`. Hoje qualquer 4xx (ex.: 422 de `correlationId`
-      duplicado) conta como falha: o worker tenta o fallback e, se ele também recusar,
-      reenfileira o pagamento sem fim.
+- [x] **Tratar respostas 4xx** em `processor.Pay`. `422` (correlationId já existe — acontece quando
+      uma tentativa anterior deu timeout mas foi processada) conta como sucesso naquele processor;
+      outros 4xx (`400`, payload inválido) descartam o pagamento sem fallback nem reenfileirar.
+      Comportamento confirmado testando os processors oficiais.
 - [ ] **Otimizar o summary no Redis.** `SharedMemory.Summary` traz todos os membros do sorted set
       com `ZRANGE` e soma em Go. Com muitos pagamentos isso pesa; considerar somar no próprio
       Redis (script Lua) e buscar as duas chaves num pipeline.

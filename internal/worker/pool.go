@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -67,23 +68,35 @@ func (p *Pool) process(ctx context.Context, req payment.Request) {
 	}
 
 	for _, c := range []*processor.Client{p.def, p.fallback} {
-		if err := c.Pay(ctx, pr); err != nil {
-			continue
+		err := c.Pay(ctx, pr)
+		switch {
+		case err == nil, errors.Is(err, processor.ErrDuplicate):
+			// Duplicado = esse processor já tem o pagamento (tentativa anterior
+			// deu timeout mas foi processada). Registrar mantém o summary consistente;
+			// o Save é idempotente, então não conta em dobro se já estava salvo.
+			p.save(ctx, pr, c.Name)
+			return
+		case errors.Is(err, processor.ErrRejected):
+			log.Printf("pagamento %s descartado: %v", req.CorrelationID, err)
+			return
 		}
-		rec := payment.Record{
-			CorrelationID: pr.CorrelationID,
-			AmountCents:   payment.ToCents(pr.Amount),
-			Processor:     c.Name,
-			RequestedAt:   pr.RequestedAt,
-		}
-		if err := p.store.Save(ctx, rec); err != nil {
-			log.Printf("erro salvando pagamento %s: %v", rec.CorrelationID, err)
-		}
-		return
+		// ErrUnavailable (5xx, rede, timeout): tenta o próximo processor.
 	}
 
 	time.Sleep(50 * time.Millisecond) // TODO: backoff de verdade
 	if !p.Enqueue(req) {
 		log.Printf("fila cheia, pagamento %s descartado", req.CorrelationID)
+	}
+}
+
+func (p *Pool) save(ctx context.Context, pr payment.ProcessorRequest, name payment.Processor) {
+	rec := payment.Record{
+		CorrelationID: pr.CorrelationID,
+		AmountCents:   payment.ToCents(pr.Amount),
+		Processor:     name,
+		RequestedAt:   pr.RequestedAt,
+	}
+	if err := p.store.Save(ctx, rec); err != nil {
+		log.Printf("erro salvando pagamento %s: %v", rec.CorrelationID, err)
 	}
 }
