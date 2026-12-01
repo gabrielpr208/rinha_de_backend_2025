@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gabrielpr208/projeto-lp/internal/config"
+	"github.com/gabrielpr208/projeto-lp/internal/healthcheck"
 	"github.com/gabrielpr208/projeto-lp/internal/httpapi"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 	"github.com/gabrielpr208/projeto-lp/internal/processor"
@@ -33,6 +34,9 @@ func main() {
 
 	pool := worker.NewPool(cfg.QueueSize, def, fallback, store)
 	pool.Start(ctx, cfg.Workers)
+
+	checker := healthcheck.NewChecker(rdb, cfg.InstanceID, def, fallback)
+	checker.Start(ctx)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

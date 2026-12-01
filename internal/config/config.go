@@ -12,6 +12,7 @@ type Config struct {
 	RedisAddress         string
 	Workers              int // quantas goroutines consomem a fila de pagamentos
 	QueueSize            int // capacidade do canal de pagamentos pendentes
+	InstanceID           string
 }
 
 func Load() Config {
@@ -22,6 +23,7 @@ func Load() Config {
 		RedisAddress:         getEnv("REDIS_ADDRESS", "localhost:6379"),
 		Workers:              getEnvInt("WORKERS", 10),
 		QueueSize:            getEnvInt("QUEUE_SIZE", 10000),
+		InstanceID:           getEnv("INSTANCE_ID", hostname()),
 	}
 }
 
@@ -37,4 +39,12 @@ func getEnvInt(key string, fallback int) int {
 		return v
 	}
 	return fallback
+}
+
+func hostname() string {
+	name, err := os.Hostname()
+	if err == nil {
+		return name
+	}
+	return "Desconhecida"
 }
