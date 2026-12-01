@@ -2,11 +2,15 @@ package healthcheck
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
+	"github.com/gabrielpr208/projeto-lp/internal/processor"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -26,6 +30,28 @@ func TestTryLock(t *testing.T) {
 		assertTryLock(t, rdb, payment.Default, "api1", true)
 		assertTryLock(t, rdb, payment.Fallback, "api2", true)
 	})
+}
+
+func TestSaveHealthCheck(t *testing.T) {
+
+}
+
+func NewFakeProcessor(t *testing.T, status int, body string) (*processor.Client, *atomic.Int32) {
+	t.Helper()
+
+	var calls atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/payments/service-health" {
+			t.Errorf("Unexpected path: %s", r.URL.Path)
+		}
+		w.WriteHeader(status)
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+
+	return processor.NewClient(payment.Default, server.URL), &calls
 }
 
 func assertTryLock(t *testing.T, rdb *redis.Client, processor payment.Processor, api string, want bool) {
