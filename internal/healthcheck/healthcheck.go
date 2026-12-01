@@ -2,16 +2,16 @@ package healthcheck
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
-	"github.com/gabrielpr208/projeto-lp/internal/config"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 	"github.com/gabrielpr208/projeto-lp/internal/processor"
 	"github.com/redis/go-redis/v9"
 )
 
 const (
-	lockTTL = 5500 * time.Millisecond
+	lockTTL   = 5500 * time.Millisecond
 	statusTTL = 15 * time.Second
 )
 
@@ -21,9 +21,9 @@ type Status struct {
 }
 
 type Checker struct {
-	rdb *redis.Client
+	rdb        *redis.Client
 	instanceID string
-	clients []*processor.Client
+	clients    []*processor.Client
 }
 
 func NewChecker(rdb *redis.Client, instanceID string, clients ...*processor.Client) *Checker {

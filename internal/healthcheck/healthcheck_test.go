@@ -20,7 +20,7 @@ func TestTryLock(t *testing.T) {
 		assertTryLock(t, rdb, payment.Default, "api2", true)
 	})
 
-	t.Run("Lock does not block other processor", func(t *testing.T){
+	t.Run("Lock does not block other processor", func(t *testing.T) {
 		rdb, _ := newTestClients(t)
 
 		assertTryLock(t, rdb, payment.Default, "api1", true)
@@ -47,6 +47,7 @@ func newTestClients(t *testing.T) (*redis.Client, *miniredis.Miniredis) {
 
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
 
 	return rdb, mr
 }
