@@ -91,7 +91,7 @@ func (c *Client) Health(ctx context.Context) (HealthStatus, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return hs, errors.New("health-check: status %v")
+		return hs, fmt.Errorf("health-check: status %d", resp.StatusCode)
 	}
 	err = json.NewDecoder(resp.Body).Decode(&hs)
 	return hs, err
