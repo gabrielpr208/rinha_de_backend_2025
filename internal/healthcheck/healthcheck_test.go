@@ -2,6 +2,8 @@ package healthcheck
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -33,10 +35,133 @@ func TestTryLock(t *testing.T) {
 }
 
 func TestSaveHealthCheck(t *testing.T) {
+	t.Run("Lock winner saves healthcheck correctly", func(t *testing.T) {
+		rdb, mr := newTestClients(t)
+		client, calls := newFakeProcessor(t, http.StatusOK, `{"failing":true,"minResponseTime":120}`)
+		checker := NewChecker(rdb, "api1", client)
+		key := getKey()
 
+		err := checker.SaveHealthCheck(context.Background(), client)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if calls.Load() != 1 {
+			t.Fatalf("Expected 1 call, got %v", calls.Load())
+		}
+
+		result, err := mr.Get(key)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got Status
+
+		err = json.Unmarshal([]byte(result), &got)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !got.Failing || got.MinResponseTime != 120 || got.CheckedAt == 0 {
+			t.Errorf("Status record is inconsistent: %+v", got)
+		}
+
+		ttl := mr.TTL(key)
+
+		if ttl != statusTTL {
+			t.Errorf("Expected ttl: %v; Got: %v", statusTTL, ttl)
+		}
+	})
+
+	t.Run("Lock loser does not call processor until ttl expires", func(t *testing.T) {
+		rdb, mr := newTestClients(t)
+		client, calls := newFakeProcessor(t, http.StatusOK, `{"failing":true,"minResponseTime":120}`)
+		checker1 := NewChecker(rdb, "api1", client)
+		checker2 := NewChecker(rdb, "api2", client)
+		ctx := context.Background()
+
+		err := checker1.SaveHealthCheck(ctx, client)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = checker2.SaveHealthCheck(ctx, client)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if calls.Load() != 1 {
+			t.Errorf("Expected 1 call, got %v", calls.Load())
+		}
+
+		mr.FastForward(6 * time.Second)
+
+		err = checker2.SaveHealthCheck(ctx, client)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if calls.Load() != 2 {
+			t.Errorf("Expected 2 calls, got %v", calls.Load())
+		}
+	})
+
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusNotFound, http.StatusInternalServerError} {
+		t.Run(fmt.Sprintf("Status %d does not record healthcheck", status), func(t *testing.T) {
+			rdb, mr := newTestClients(t)
+			client, _ := newFakeProcessor(t, status, "")
+			checker := NewChecker(rdb, "api1", client)
+
+			err := checker.SaveHealthCheck(context.Background(), client)
+
+			if err == nil {
+				t.Error("Expected error, got nil")
+			}
+
+			if mr.Exists(getKey()) {
+				t.Error("Healthcheck should not have been recorded, but did")
+			}
+		})
+	}
+
+	t.Run("Error does not change the last healthcheck", func(t *testing.T) {
+		rdb, mr := newTestClients(t)
+		client, _ := newFakeProcessor(t, http.StatusInternalServerError, "")
+		checker := NewChecker(rdb, "api1", client)
+		testValue := "test value"
+		key := getKey()
+
+		err := mr.Set(key, testValue)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = checker.SaveHealthCheck(context.Background(), client)
+
+		if err == nil {
+			t.Error("Expected error, got nil")
+		}
+
+		value, err := mr.Get(key)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if value != testValue {
+			t.Errorf("Expected %s, got %s", testValue, value)
+		}
+	})
 }
 
-func NewFakeProcessor(t *testing.T, status int, body string) (*processor.Client, *atomic.Int32) {
+func newFakeProcessor(t *testing.T, status int, body string) (*processor.Client, *atomic.Int32) {
 	t.Helper()
 
 	var calls atomic.Int32
@@ -76,4 +201,8 @@ func newTestClients(t *testing.T) (*redis.Client, *miniredis.Miniredis) {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	return rdb, mr
+}
+
+func getKey() string {
+	return "health:status:default"
 }
