@@ -3,6 +3,7 @@ package healthcheck
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"time"
 
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
@@ -57,4 +58,25 @@ func (c *Checker) SaveHealthCheck(ctx context.Context, client *processor.Client)
 	}
 
 	return c.rdb.Set(ctx, "health:status:"+string(client.Name), data, statusTTL).Err()
+}
+
+func (c *Checker) Start(ctx context.Context) {
+	for _, client := range c.clients {
+		go func() {
+			ticker := time.NewTicker(1 * time.Second)
+			defer ticker.Stop()
+
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					err := c.SaveHealthCheck(ctx, client)
+					if err != nil {
+						log.Printf("healthcheck %s: %v", client.Name, err)
+					}
+				}
+			}
+		}()
+	}
 }
