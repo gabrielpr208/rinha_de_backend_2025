@@ -39,7 +39,7 @@ func TestSaveHealthCheck(t *testing.T) {
 		rdb, mr := newTestClients(t)
 		client, calls := newFakeProcessor(t, http.StatusOK, `{"failing":true,"minResponseTime":120}`)
 		checker := NewChecker(rdb, "api1", client)
-		key := getKey()
+		key := getStatusKey(payment.Default)
 
 		err := checker.SaveHealthCheck(context.Background(), client)
 
@@ -124,7 +124,7 @@ func TestSaveHealthCheck(t *testing.T) {
 				t.Error("Expected error, got nil")
 			}
 
-			if mr.Exists(getKey()) {
+			if mr.Exists(getStatusKey(payment.Default)) {
 				t.Error("Healthcheck should not have been recorded, but did")
 			}
 		})
@@ -135,7 +135,7 @@ func TestSaveHealthCheck(t *testing.T) {
 		client, _ := newFakeProcessor(t, http.StatusInternalServerError, "")
 		checker := NewChecker(rdb, "api1", client)
 		testValue := "test value"
-		key := getKey()
+		key := getStatusKey(payment.Default)
 
 		err := mr.Set(key, testValue)
 
@@ -201,8 +201,4 @@ func newTestClients(t *testing.T) (*redis.Client, *miniredis.Miniredis) {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	return rdb, mr
-}
-
-func getKey() string {
-	return "health:status:default"
 }

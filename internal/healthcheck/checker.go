@@ -32,7 +32,7 @@ func NewChecker(rdb *redis.Client, instanceID string, clients ...*processor.Clie
 }
 
 func tryLock(ctx context.Context, rdb *redis.Client, name payment.Processor, instanceID string) (bool, error) {
-	return rdb.SetNX(ctx, "health:lock:"+string(name), instanceID, lockTTL).Result()
+	return rdb.SetNX(ctx, getLockKey(name), instanceID, lockTTL).Result()
 }
 
 func (c *Checker) SaveHealthCheck(ctx context.Context, client *processor.Client) error {
@@ -57,7 +57,7 @@ func (c *Checker) SaveHealthCheck(ctx context.Context, client *processor.Client)
 		return err
 	}
 
-	return c.rdb.Set(ctx, "health:status:"+string(client.Name), data, statusTTL).Err()
+	return c.rdb.Set(ctx, getStatusKey(client.Name), data, statusTTL).Err()
 }
 
 func (c *Checker) Start(ctx context.Context) {
@@ -79,4 +79,8 @@ func (c *Checker) Start(ctx context.Context) {
 			}
 		}()
 	}
+}
+
+func getLockKey(name payment.Processor) string {
+	return "health:lock:" + string(name)
 }
