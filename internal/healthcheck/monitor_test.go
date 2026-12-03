@@ -25,16 +25,16 @@ func TestRefresh(t *testing.T) {
 
 	newSnapshot := &Snapshot{
 		Default: &Status{
-			HealthStatus: processor.HealthStatus{Failing: true, MinResponseTime: 120},
+			HealthStatus: processor.HealthStatus{Failing: true, MinResponseTime: 220},
 			CheckedAt:    time.Now().UnixMilli(),
 		},
 		Fallback: &Status{
-			HealthStatus: processor.HealthStatus{Failing: true, MinResponseTime: 220},
+			HealthStatus: processor.HealthStatus{Failing: false, MinResponseTime: 120},
 			CheckedAt:    time.Now().UnixMilli(),
 		},
 	}
 
-	t.Run("Refreshes default and fallback, keeping the old snapshot", func(t *testing.T) {
+	t.Run("Refreshes default and fallback keeping the old snapshot", func(t *testing.T) {
 		rdb, mr := newTestClients(t)
 		monitor := NewMonitor(rdb)
 
@@ -55,12 +55,12 @@ func TestRefresh(t *testing.T) {
 			t.Error("Refresh did not change the status")
 		}
 
-		if got.Default == nil || !got.Default.Failing || got.Default.MinResponseTime != 120 {
-			t.Errorf("Wrong values in the new status: %+v", got.Default)
+		if got.Default == nil || !got.Default.Failing || got.Default.MinResponseTime != 220 {
+			t.Errorf("Wrong values in the new status(default): %+v", got)
 		}
 
-		if got.Fallback == nil || !got.Fallback.Failing || got.Fallback.MinResponseTime != 220 {
-			t.Errorf("Wrong values in the new status: %+v", got.Fallback)
+		if got.Fallback == nil || got.Fallback.Failing || got.Fallback.MinResponseTime != 120 {
+			t.Errorf("Wrong values in the new status(fallback): %+v", got.Fallback)
 		}
 
 		if oldSnapshot.Default.Failing || !oldSnapshot.Fallback.Failing || oldSnapshot.Default.MinResponseTime != 120 || oldSnapshot.Fallback.MinResponseTime != 220 {
