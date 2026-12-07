@@ -7,13 +7,20 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/gabrielpr208/projeto-lp/internal/healthcheck"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 	"github.com/gabrielpr208/projeto-lp/internal/processor"
 	"github.com/gabrielpr208/projeto-lp/internal/storage"
 )
 
-// fakeProcessor sobe um servidor que sempre responde com o status dado
-// e conta quantas vezes foi chamado.
+type fakeMonitor struct {
+	snapshot *healthcheck.Snapshot
+}
+
+func (fm *fakeMonitor) Current() *healthcheck.Snapshot {
+	return fm.snapshot
+}
+
 func fakeProcessor(t *testing.T, status int) (url string, calls *atomic.Int32) {
 	t.Helper()
 	calls = &atomic.Int32{}
@@ -30,8 +37,8 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 		name             string
 		defaultStatus    int
 		fallbackStatus   int
-		wantDefault      int64 // pagamentos registrados no default
-		wantFallback     int64 // pagamentos registrados no fallback
+		wantDefault      int64
+		wantFallback     int64
 		wantFallbackCall bool
 		wantRequeued     bool
 	}{
@@ -53,6 +60,7 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 				processor.NewClient(payment.Default, defURL),
 				processor.NewClient(payment.Fallback, fbURL),
 				store,
+				&fakeMonitor{},
 			)
 
 			ctx := context.Background()

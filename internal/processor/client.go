@@ -13,13 +13,9 @@ import (
 )
 
 var (
-	// ErrUnavailable: falha de rede, timeout ou 5xx. Vale tentar de novo ou usar outro processor.
 	ErrUnavailable = errors.New("payment processor indisponível")
-	// ErrDuplicate: 422, o processor já tem um pagamento com esse correlationId.
-	// Acontece quando uma tentativa anterior deu timeout mas foi processada mesmo assim.
-	ErrDuplicate = errors.New("payment processor já processou esse correlationId")
-	// ErrRejected: outros 4xx (ex.: 400 por payload inválido). Tentar de novo não resolve.
-	ErrRejected = errors.New("payment processor recusou o pagamento")
+	ErrDuplicate   = errors.New("payment processor já processou esse correlationId")
+	ErrRejected    = errors.New("payment processor recusou o pagamento")
 )
 
 type Client struct {
@@ -33,8 +29,6 @@ func NewClient(name payment.Processor, baseURL string) *Client {
 		Name:    name,
 		baseURL: baseURL,
 		http: &http.Client{
-			// TODO: ajustar. Timeout curto demais desiste de pagamentos lentos;
-			// longo demais trava os workers quando o processor está degradado.
 			Timeout: 2 * time.Second,
 			Transport: &http.Transport{
 				MaxIdleConns:        100,

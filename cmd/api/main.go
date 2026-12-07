@@ -32,7 +32,11 @@ func main() {
 	def := processor.NewClient(payment.Default, cfg.DefaultProcessorURL)
 	fallback := processor.NewClient(payment.Fallback, cfg.FallbackProcessorURL)
 
-	pool := worker.NewPool(cfg.QueueSize, def, fallback, store)
+	monitor := healthcheck.NewMonitor(rdb)
+	monitor.Refresh(ctx)
+	monitor.Start(ctx)
+
+	pool := worker.NewPool(cfg.QueueSize, def, fallback, store, monitor)
 	pool.Start(ctx, cfg.Workers)
 
 	checker := healthcheck.NewChecker(rdb, cfg.InstanceID, def, fallback)

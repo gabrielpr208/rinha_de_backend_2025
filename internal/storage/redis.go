@@ -97,7 +97,7 @@ func zrangeResult(ctx context.Context, sm *SharedMemory, key string, start, stop
 func calculateTotalAmount(summaryString []string) (float64, error) {
 	var totalAmountCents int64
 
-	for i := 0; i < len(summaryString); i++ {
+	for i := range summaryString {
 		amountCentsString, _, _ := strings.Cut(summaryString[i], "_")
 		amountCents, err := strconv.ParseInt(amountCentsString, 10, 64)
 

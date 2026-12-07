@@ -6,24 +6,31 @@ import (
 	"log"
 	"time"
 
+	"github.com/gabrielpr208/projeto-lp/internal/healthcheck"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
 	"github.com/gabrielpr208/projeto-lp/internal/processor"
 	"github.com/gabrielpr208/projeto-lp/internal/storage"
 )
+
+type health interface {
+	Current() *healthcheck.Snapshot
+}
 
 type Pool struct {
 	queue    chan payment.Request
 	def      *processor.Client
 	fallback *processor.Client
 	store    storage.Store
+	monitor  health
 }
 
-func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store) *Pool {
+func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store, monitor health) *Pool {
 	return &Pool{
 		queue:    make(chan payment.Request, queueSize),
 		def:      def,
 		fallback: fallback,
 		store:    store,
+		monitor:  monitor,
 	}
 }
 
@@ -51,15 +58,6 @@ func (p *Pool) Start(ctx context.Context, n int) {
 	}
 }
 
-// process é o coração da estratégia — e o principal ponto a melhorar.
-//
-// Estratégia ingênua atual: tenta o default; se falhar, tenta o fallback;
-// se os dois falharem, devolve pra fila.
-//
-// TODO (grupo):
-//   - usar o health-check para escolher o processor antes de tentar;
-//   - backoff antes de reenfileirar, para não martelar um processor caído;
-//   - às vezes vale ESPERAR o default voltar em vez de pagar a taxa do fallback.
 func (p *Pool) process(ctx context.Context, req payment.Request) {
 	pr := payment.ProcessorRequest{
 		CorrelationID: req.CorrelationID,
@@ -67,20 +65,19 @@ func (p *Pool) process(ctx context.Context, req payment.Request) {
 		RequestedAt:   time.Now().UTC().Truncate(time.Millisecond),
 	}
 
-	for _, c := range []*processor.Client{p.def, p.fallback} {
+	order := healthcheck.Order(p.monitor.Current(), time.Now())
+
+	for _, name := range order {
+		c := p.client(name)
 		err := c.Pay(ctx, pr)
 		switch {
 		case err == nil, errors.Is(err, processor.ErrDuplicate):
-			// Duplicado = esse processor já tem o pagamento (tentativa anterior
-			// deu timeout mas foi processada). Registrar mantém o summary consistente;
-			// o Save é idempotente, então não conta em dobro se já estava salvo.
 			p.save(ctx, pr, c.Name)
 			return
 		case errors.Is(err, processor.ErrRejected):
 			log.Printf("pagamento %s descartado: %v", req.CorrelationID, err)
 			return
 		}
-		// ErrUnavailable (5xx, rede, timeout): tenta o próximo processor.
 	}
 
 	time.Sleep(50 * time.Millisecond) // TODO: backoff de verdade
@@ -99,4 +96,11 @@ func (p *Pool) save(ctx context.Context, pr payment.ProcessorRequest, name payme
 	if err := p.store.Save(ctx, rec); err != nil {
 		log.Printf("erro salvando pagamento %s: %v", rec.CorrelationID, err)
 	}
+}
+
+func (p *Pool) client(name payment.Processor) *processor.Client {
+	if name == payment.Fallback {
+		return p.fallback
+	}
+	return p.def
 }
