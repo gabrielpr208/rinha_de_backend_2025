@@ -27,7 +27,8 @@ func NewRouter(pool *worker.Pool, store storage.Store) http.Handler {
 
 func (h *Handler) createPayment(w http.ResponseWriter, r *http.Request) {
 	var req payment.Request
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
 		http.Error(w, "json inválido", http.StatusBadRequest)
 		return
 	}

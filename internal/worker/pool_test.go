@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gabrielpr208/projeto-lp/internal/healthcheck"
 	"github.com/gabrielpr208/projeto-lp/internal/payment"
@@ -51,6 +52,8 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 		{"default 500, fallback 500 reenfileira", 500, 500, 0, 0, true, true},
 	}
 
+	timeNow := time.Now().UTC().Truncate(time.Millisecond)
+
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			defURL, _ := fakeProcessor(t, tc.defaultStatus)
@@ -64,7 +67,7 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 			)
 
 			ctx := context.Background()
-			p.process(ctx, payment.Request{CorrelationID: "4a7901b8-7d26-4d9d-aa19-4dc1c7cf60b3", Amount: 19.90})
+			p.process(ctx, queueItem{CorrelationID: "4a7901b8-7d26-4d9d-aa19-4dc1c7cf60b3", Amount: 19.90, RequestedAt: timeNow, Attempts: 0})
 
 			s, err := store.Summary(ctx, nil, nil)
 			if err != nil {

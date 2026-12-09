@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"math/rand/v2"
 	"time"
 
 	"github.com/gabrielpr208/projeto-lp/internal/healthcheck"
@@ -12,12 +13,24 @@ import (
 	"github.com/gabrielpr208/projeto-lp/internal/storage"
 )
 
+const (
+	baseDuration = 10 * time.Millisecond
+	maxDuration  = 1 * time.Second
+)
+
 type health interface {
 	Current() *healthcheck.Snapshot
 }
 
+type queueItem struct {
+	CorrelationID string
+	Amount        float64
+	RequestedAt   time.Time
+	Attempts      int
+}
+
 type Pool struct {
-	queue    chan payment.Request
+	queue    chan queueItem
 	def      *processor.Client
 	fallback *processor.Client
 	store    storage.Store
@@ -26,7 +39,7 @@ type Pool struct {
 
 func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store, monitor health) *Pool {
 	return &Pool{
-		queue:    make(chan payment.Request, queueSize),
+		queue:    make(chan queueItem, queueSize),
 		def:      def,
 		fallback: fallback,
 		store:    store,
@@ -35,8 +48,14 @@ func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store
 }
 
 func (p *Pool) Enqueue(req payment.Request) bool {
+	item := queueItem{
+		CorrelationID: req.CorrelationID,
+		Amount:        req.Amount,
+		RequestedAt:   time.Now().UTC().Truncate(time.Millisecond),
+		Attempts:      0,
+	}
 	select {
-	case p.queue <- req:
+	case p.queue <- item:
 		return true
 	default:
 		return false
@@ -58,21 +77,20 @@ func (p *Pool) Start(ctx context.Context, n int) {
 	}
 }
 
-func (p *Pool) process(ctx context.Context, req payment.Request) {
-	pr := payment.ProcessorRequest{
-		CorrelationID: req.CorrelationID,
-		Amount:        req.Amount,
-		RequestedAt:   time.Now().UTC().Truncate(time.Millisecond),
-	}
-
+func (p *Pool) process(ctx context.Context, item queueItem) {
 	order := healthcheck.Order(p.monitor.Current(), time.Now())
+	req := payment.ProcessorRequest{
+		CorrelationID: item.CorrelationID,
+		Amount:        item.Amount,
+		RequestedAt:   item.RequestedAt,
+	}
 
 	for _, name := range order {
 		c := p.client(name)
-		err := c.Pay(ctx, pr)
+		err := c.Pay(ctx, req)
 		switch {
 		case err == nil, errors.Is(err, processor.ErrDuplicate):
-			p.save(ctx, pr, c.Name)
+			p.save(ctx, req, c.Name)
 			return
 		case errors.Is(err, processor.ErrRejected):
 			log.Printf("pagamento %s descartado: %v", req.CorrelationID, err)
@@ -80,10 +98,16 @@ func (p *Pool) process(ctx context.Context, req payment.Request) {
 		}
 	}
 
-	time.Sleep(50 * time.Millisecond) // TODO: backoff de verdade
-	if !p.Enqueue(req) {
-		log.Printf("fila cheia, pagamento %s descartado", req.CorrelationID)
-	}
+	delay := backoff(item.Attempts)
+	item.Attempts++
+	time.AfterFunc(delay, func() {
+		select {
+		case <-ctx.Done():
+			return
+		case p.queue <- item:
+			return
+		}
+	})
 }
 
 func (p *Pool) save(ctx context.Context, pr payment.ProcessorRequest, name payment.Processor) {
@@ -103,4 +127,13 @@ func (p *Pool) client(name payment.Processor) *processor.Client {
 		return p.fallback
 	}
 	return p.def
+}
+
+func backoff(attempts int) time.Duration {
+	duration := baseDuration
+	for i := 0; i < attempts && duration < maxDuration; i++ {
+		duration *= 2
+	}
+	duration = min(duration, maxDuration)
+	return duration/2 + rand.N(duration/2+1)
 }
