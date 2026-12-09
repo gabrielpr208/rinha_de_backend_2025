@@ -66,6 +66,9 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 				&fakeMonitor{},
 			)
 
+			p.execAfter = func(delay time.Duration, f func()) {
+				f()
+			}
 			ctx := context.Background()
 			p.process(ctx, queueItem{CorrelationID: "4a7901b8-7d26-4d9d-aa19-4dc1c7cf60b3", Amount: 19.90, RequestedAt: timeNow, Attempts: 0})
 

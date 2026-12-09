@@ -23,18 +23,20 @@ type health interface {
 }
 
 type queueItem struct {
-	CorrelationID string
-	Amount        float64
-	RequestedAt   time.Time
-	Attempts      int
+	CorrelationID    string
+	Amount           float64
+	RequestedAt      time.Time
+	Attempts         int
+	TimeoutProcessor payment.Processor
 }
 
 type Pool struct {
-	queue    chan queueItem
-	def      *processor.Client
-	fallback *processor.Client
-	store    storage.Store
-	monitor  health
+	queue     chan queueItem
+	def       *processor.Client
+	fallback  *processor.Client
+	store     storage.Store
+	monitor   health
+	execAfter func(time.Duration, func())
 }
 
 func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store, monitor health) *Pool {
@@ -44,6 +46,9 @@ func NewPool(queueSize int, def, fallback *processor.Client, store storage.Store
 		fallback: fallback,
 		store:    store,
 		monitor:  monitor,
+		execAfter: func(delay time.Duration, f func()) {
+			time.AfterFunc(delay, f)
+		},
 	}
 }
 
@@ -78,7 +83,13 @@ func (p *Pool) Start(ctx context.Context, n int) {
 }
 
 func (p *Pool) process(ctx context.Context, item queueItem) {
-	order := healthcheck.Order(p.monitor.Current(), time.Now())
+	var order []payment.Processor
+	if item.TimeoutProcessor != "" {
+		order = []payment.Processor{item.TimeoutProcessor}
+	} else {
+		order = healthcheck.Order(p.monitor.Current(), time.Now())
+	}
+
 	req := payment.ProcessorRequest{
 		CorrelationID: item.CorrelationID,
 		Amount:        item.Amount,
@@ -92,22 +103,17 @@ func (p *Pool) process(ctx context.Context, item queueItem) {
 		case err == nil, errors.Is(err, processor.ErrDuplicate):
 			p.save(ctx, req, c.Name)
 			return
+		case errors.Is(err, processor.ErrTimeout):
+			item.TimeoutProcessor = name
+			p.retry(ctx, item)
+			return
 		case errors.Is(err, processor.ErrRejected):
 			log.Printf("pagamento %s descartado: %v", req.CorrelationID, err)
 			return
 		}
 	}
 
-	delay := backoff(item.Attempts)
-	item.Attempts++
-	time.AfterFunc(delay, func() {
-		select {
-		case <-ctx.Done():
-			return
-		case p.queue <- item:
-			return
-		}
-	})
+	p.retry(ctx, item)
 }
 
 func (p *Pool) save(ctx context.Context, pr payment.ProcessorRequest, name payment.Processor) {
@@ -127,6 +133,20 @@ func (p *Pool) client(name payment.Processor) *processor.Client {
 		return p.fallback
 	}
 	return p.def
+}
+
+func (p *Pool) retry(ctx context.Context, item queueItem) {
+	delay := backoff(item.Attempts)
+	item.Attempts++
+	selectFunc := func() {
+		select {
+		case <-ctx.Done():
+			return
+		case p.queue <- item:
+			return
+		}
+	}
+	p.execAfter(delay, selectFunc)
 }
 
 func backoff(attempts int) time.Duration {

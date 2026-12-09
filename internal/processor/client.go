@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"time"
 
@@ -16,6 +17,7 @@ var (
 	ErrUnavailable = errors.New("payment processor indisponível")
 	ErrDuplicate   = errors.New("payment processor já processou esse correlationId")
 	ErrRejected    = errors.New("payment processor recusou o pagamento")
+	ErrTimeout     = errors.New("payment processor excedeu o timeout")
 )
 
 type Client struct {
@@ -51,6 +53,13 @@ func (c *Client) Pay(ctx context.Context, req payment.ProcessorRequest) error {
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.http.Do(httpReq)
+
+	var netErr net.Error
+
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return fmt.Errorf("%w: %v", ErrTimeout, err)
+	}
+
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
