@@ -83,12 +83,7 @@ func (p *Pool) Start(ctx context.Context, n int) {
 }
 
 func (p *Pool) process(ctx context.Context, item queueItem) {
-	var order []payment.Processor
-	if item.TimeoutProcessor != "" {
-		order = []payment.Processor{item.TimeoutProcessor}
-	} else {
-		order = healthcheck.Order(p.monitor.Current(), time.Now())
-	}
+	order := p.getOrder(item)
 
 	req := payment.ProcessorRequest{
 		CorrelationID: item.CorrelationID,
@@ -135,10 +130,18 @@ func (p *Pool) client(name payment.Processor) *processor.Client {
 	return p.def
 }
 
+func (p *Pool) getOrder(item queueItem) []payment.Processor {
+	if item.TimeoutProcessor != "" {
+		return []payment.Processor{item.TimeoutProcessor}
+	} else {
+		return healthcheck.Order(p.monitor.Current(), time.Now())
+	}
+}
+
 func (p *Pool) retry(ctx context.Context, item queueItem) {
 	delay := backoff(item.Attempts)
 	item.Attempts++
-	selectFunc := func() {
+	requeue := func() {
 		select {
 		case <-ctx.Done():
 			return
@@ -146,7 +149,7 @@ func (p *Pool) retry(ctx context.Context, item queueItem) {
 			return
 		}
 	}
-	p.execAfter(delay, selectFunc)
+	p.execAfter(delay, requeue)
 }
 
 func backoff(attempts int) time.Duration {
