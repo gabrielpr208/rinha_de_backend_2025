@@ -19,16 +19,16 @@ func TestMemorySummaryFiltersByTime(t *testing.T) {
 
 	all, _ := m.Summary(ctx, nil, nil)
 	if all.Default.TotalRequests != 2 || all.Default.TotalAmount != 20.00 {
-		t.Errorf("default inesperado: %+v", all.Default)
+		t.Errorf("default unexpected: %+v", all.Default)
 	}
 	if all.Fallback.TotalRequests != 1 || all.Fallback.TotalAmount != 5.00 {
-		t.Errorf("fallback inesperado: %+v", all.Fallback)
+		t.Errorf("fallback unexpected: %+v", all.Fallback)
 	}
 
 	from := base.Add(30 * time.Second)
 	to := base.Add(90 * time.Second)
 	window, _ := m.Summary(ctx, &from, &to)
 	if window.Default.TotalRequests != 1 || window.Fallback.TotalRequests != 0 {
-		t.Errorf("filtro por período falhou: %+v", window)
+		t.Errorf("Time window filter failed: %+v", window)
 	}
 }

@@ -6,12 +6,12 @@ import (
 )
 
 type Config struct {
-	Port                 string // porta HTTP da instância (o nginx expõe a 9999)
+	Port                 string
 	DefaultProcessorURL  string
 	FallbackProcessorURL string
 	RedisAddress         string
-	Workers              int // quantas goroutines consomem a fila de pagamentos
-	QueueSize            int // capacidade do canal de pagamentos pendentes
+	Workers              int
+	QueueSize            int
 	InstanceID           string
 }
 
@@ -46,5 +46,5 @@ func hostname() string {
 	if err == nil {
 		return name
 	}
-	return "Desconhecida"
+	return "Unknown"
 }

@@ -103,7 +103,7 @@ func (p *Pool) process(ctx context.Context, item queueItem) {
 			p.retry(ctx, item)
 			return
 		case errors.Is(err, processor.ErrRejected):
-			log.Printf("pagamento %s descartado: %v", req.CorrelationID, err)
+			log.Printf("payment %s rejected: %v", req.CorrelationID, err)
 			return
 		}
 	}
@@ -119,7 +119,7 @@ func (p *Pool) save(ctx context.Context, pr payment.ProcessorRequest, name payme
 		RequestedAt:   pr.RequestedAt,
 	}
 	if err := p.store.Save(ctx, rec); err != nil {
-		log.Printf("erro salvando pagamento %s: %v", rec.CorrelationID, err)
+		log.Printf("error saving payment %s: %v", rec.CorrelationID, err)
 	}
 }
 

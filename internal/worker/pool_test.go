@@ -44,12 +44,12 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 		wantRequeued     bool
 	}{
 		{"default 200", 200, 200, 1, 0, false, false},
-		{"default 422 conta como default", 422, 200, 1, 0, false, false},
-		{"default 400 descarta sem fallback", 400, 200, 0, 0, false, false},
+		{"default 422 counts as default", 422, 200, 1, 0, false, false},
+		{"default 400 rejects without fallback", 400, 200, 0, 0, false, false},
 		{"default 500, fallback 200", 500, 200, 0, 1, true, false},
-		{"default 500, fallback 422 conta como fallback", 500, 422, 0, 1, true, false},
-		{"default 500, fallback 400 descarta", 500, 400, 0, 0, true, false},
-		{"default 500, fallback 500 reenfileira", 500, 500, 0, 0, true, true},
+		{"default 500, fallback 422 counts as fallback", 500, 422, 0, 1, true, false},
+		{"default 500, fallback 400 rejects", 500, 400, 0, 0, true, false},
+		{"default 500, fallback 500 requeues", 500, 500, 0, 0, true, true},
 	}
 
 	timeNow := time.Now().UTC().Truncate(time.Millisecond)
@@ -77,16 +77,16 @@ func TestProcessHandlesProcessorResponses(t *testing.T) {
 				t.Fatal(err)
 			}
 			if s.Default.TotalRequests != tc.wantDefault {
-				t.Errorf("default: esperava %d, veio %d", tc.wantDefault, s.Default.TotalRequests)
+				t.Errorf("default: expected %d, got %d", tc.wantDefault, s.Default.TotalRequests)
 			}
 			if s.Fallback.TotalRequests != tc.wantFallback {
-				t.Errorf("fallback: esperava %d, veio %d", tc.wantFallback, s.Fallback.TotalRequests)
+				t.Errorf("fallback: expected %d, got %d", tc.wantFallback, s.Fallback.TotalRequests)
 			}
 			if called := fbCalls.Load() > 0; called != tc.wantFallbackCall {
-				t.Errorf("fallback chamado: esperava %v, veio %v", tc.wantFallbackCall, called)
+				t.Errorf("fallback called: expected %v, got %v", tc.wantFallbackCall, called)
 			}
 			if requeued := len(p.queue) == 1; requeued != tc.wantRequeued {
-				t.Errorf("reenfileirado: esperava %v, veio %v", tc.wantRequeued, requeued)
+				t.Errorf("requeued: expected %v, got %v", tc.wantRequeued, requeued)
 			}
 		})
 	}

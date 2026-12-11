@@ -21,7 +21,7 @@ func NewRouter(pool *worker.Pool, store storage.Store) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /payments", h.createPayment)
 	mux.HandleFunc("GET /payments-summary", h.summary)
-	mux.HandleFunc("POST /purge-payments", h.purge) // útil para testes locais
+	mux.HandleFunc("POST /purge-payments", h.purge)
 	return mux
 }
 
@@ -29,19 +29,19 @@ func (h *Handler) createPayment(w http.ResponseWriter, r *http.Request) {
 	var req payment.Request
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
-		http.Error(w, "json inválido", http.StatusBadRequest)
+		http.Error(w, "invalid json", http.StatusBadRequest)
 		return
 	}
 	if !payment.IsValidUUID(req.CorrelationID) {
-		http.Error(w, "correlationId inválido", http.StatusUnprocessableEntity)
+		http.Error(w, "invalid correlationId", http.StatusUnprocessableEntity)
 		return
 	}
 	if req.Amount <= 0 {
-		http.Error(w, "amount inválido", http.StatusUnprocessableEntity)
+		http.Error(w, "invalid amount", http.StatusUnprocessableEntity)
 		return
 	}
 	if !h.pool.Enqueue(req) {
-		http.Error(w, "fila cheia", http.StatusServiceUnavailable)
+		http.Error(w, "queue is full", http.StatusServiceUnavailable)
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
@@ -50,19 +50,19 @@ func (h *Handler) createPayment(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) summary(w http.ResponseWriter, r *http.Request) {
 	from, err := parseTime(r.URL.Query().Get("from"))
 	if err != nil {
-		http.Error(w, "from inválido", http.StatusBadRequest)
+		http.Error(w, "invalid from", http.StatusBadRequest)
 		return
 	}
 	to, err := parseTime(r.URL.Query().Get("to"))
 	if err != nil {
-		http.Error(w, "to inválido", http.StatusBadRequest)
+		http.Error(w, "invalid to", http.StatusBadRequest)
 		return
 	}
 
 	s, err := h.store.Summary(r.Context(), from, to)
 	if err != nil {
-		log.Printf("erro no summary: %v", err)
-		http.Error(w, "erro interno", http.StatusInternalServerError)
+		log.Printf("error in summary: %v", err)
+		http.Error(w, "intern error", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -71,7 +71,7 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) purge(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.Purge(r.Context()); err != nil {
-		http.Error(w, "erro interno", http.StatusInternalServerError)
+		http.Error(w, "intern error", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)

@@ -17,12 +17,12 @@ func TestPayClassifiesStatus(t *testing.T) {
 		status  int
 		wantErr error
 	}{
-		{"200 sucesso", http.StatusOK, nil},
-		{"422 duplicado", http.StatusUnprocessableEntity, ErrDuplicate},
-		{"400 payload inválido", http.StatusBadRequest, ErrRejected},
-		{"404 outro 4xx", http.StatusNotFound, ErrRejected},
-		{"500 indisponível", http.StatusInternalServerError, ErrUnavailable},
-		{"503 indisponível", http.StatusServiceUnavailable, ErrUnavailable},
+		{"200 success", http.StatusOK, nil},
+		{"422 duplicate", http.StatusUnprocessableEntity, ErrDuplicate},
+		{"400 invalid payload", http.StatusBadRequest, ErrRejected},
+		{"404 other 4xx", http.StatusNotFound, ErrRejected},
+		{"500 unavailable", http.StatusInternalServerError, ErrUnavailable},
+		{"503 unavailable", http.StatusServiceUnavailable, ErrUnavailable},
 	}
 
 	for _, tc := range cases {
@@ -41,12 +41,12 @@ func TestPayClassifiesStatus(t *testing.T) {
 
 			if tc.wantErr == nil {
 				if err != nil {
-					t.Fatalf("esperava nil, veio %v", err)
+					t.Fatalf("expected nil, got %v", err)
 				}
 				return
 			}
 			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("esperava %v, veio %v", tc.wantErr, err)
+				t.Fatalf("expected %v, got %v", tc.wantErr, err)
 			}
 		})
 	}
@@ -55,11 +55,11 @@ func TestPayClassifiesStatus(t *testing.T) {
 func TestPayUnreachableIsUnavailable(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	url := srv.URL
-	srv.Close() // ninguém mais escutando nessa porta
+	srv.Close()
 
 	c := NewClient(payment.Default, url)
 	err := c.Pay(context.Background(), payment.ProcessorRequest{CorrelationID: "x", Amount: 1})
 	if !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("esperava ErrUnavailable, veio %v", err)
+		t.Fatalf("expected ErrUnavailable, got %v", err)
 	}
 }

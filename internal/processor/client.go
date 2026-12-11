@@ -14,10 +14,10 @@ import (
 )
 
 var (
-	ErrUnavailable = errors.New("payment processor indisponível")
-	ErrDuplicate   = errors.New("payment processor já processou esse correlationId")
-	ErrRejected    = errors.New("payment processor recusou o pagamento")
-	ErrTimeout     = errors.New("payment processor excedeu o timeout")
+	ErrUnavailable = errors.New("payment processor unavailable")
+	ErrDuplicate   = errors.New("payment processor already processed this correlationId")
+	ErrRejected    = errors.New("payment processor rejected the payment")
+	ErrTimeout     = errors.New("payment processor exceeded timeout")
 )
 
 type Client struct {
