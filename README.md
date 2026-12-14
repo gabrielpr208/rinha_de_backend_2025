@@ -8,7 +8,7 @@
 
 A backend that receives payment requests and forwards them to two external payment processors that become slow or fail without warning. It routes each payment to the cheapest processor that is available, never charges a payment twice, and keeps its own records consistent with the processors' audit. It does all this on 1.5 CPU and 350 MB of RAM shared by every container.
 
-Built for the [Rinha de Backend 2025](https://github.com/zanfranceschi/rinha-de-backend-2025), a Brazilian community backend challenge, as a project for the Programming Languages course (2026.2).
+Built for the [Rinha de Backend 2025](https://github.com/zanfranceschi/rinha-de-backend-2025), a Brazilian community backend challenge.
 
 ## Highlights
 
@@ -234,10 +234,3 @@ No Redis and no processors are needed:
 - **`processor`**: how HTTP statuses and network errors are classified.
 - **`healthcheck`**: the Redis lock, storing and refreshing the status, and processor ordering.
 - **`storage`**: the Redis store (on miniredis) and the in-memory store.
-
-## Possible improvements
-
-- **Lower the p99**: rebalance CPU between nginx and Redis, and smooth the worker bursts that compete with the HTTP handler for CPU.
-- **Aggregate in Redis**: compute the summary in Redis (a Lua script or running counters) instead of fetching every record.
-- **Smarter routing**: use the processors' reported `minResponseTime` when choosing between them.
-- **Graceful shutdown**: finish the queued payments before the process exits.
