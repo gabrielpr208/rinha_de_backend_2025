@@ -1,4 +1,4 @@
-module github.com/gabrielpr208/projeto-lp
+module github.com/gabrielpr208/rinha_de_backend_2025
 
 go 1.26.0
 

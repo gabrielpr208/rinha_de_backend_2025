@@ -1,10 +1,6 @@
-# Limites da Rinha 2025: soma de todos os serviços <= 1.5 CPU e 350MB.
-# Distribuição atual: nginx 0.15/20MB + api1 0.55/100MB + api2 0.55/100MB + redis 0.25/130MB
-#                   = 1.5 CPU / 350MB
-
 x-api: &api
   build: .
-  image: gabrielpr208/projeto-lp:latest
+  image: gabrielpr208/rinha_de_backend_2025:latest
   networks:
     - backend
     - payment-processor
