@@ -56,7 +56,6 @@ func (p *Pool) Enqueue(req payment.Request) bool {
 	item := queueItem{
 		CorrelationID: req.CorrelationID,
 		Amount:        req.Amount,
-		RequestedAt:   time.Now().UTC().Truncate(time.Millisecond),
 		Attempts:      0,
 	}
 	select {
@@ -84,11 +83,18 @@ func (p *Pool) Start(ctx context.Context, n int) {
 
 func (p *Pool) process(ctx context.Context, item queueItem) {
 	order := p.getOrder(item)
+	var requestedAt time.Time
+
+	if item.TimeoutProcessor != "" {
+		requestedAt = item.RequestedAt
+	} else {
+		requestedAt = time.Now().UTC().Truncate(time.Millisecond)
+	}
 
 	req := payment.ProcessorRequest{
 		CorrelationID: item.CorrelationID,
 		Amount:        item.Amount,
-		RequestedAt:   item.RequestedAt,
+		RequestedAt:   requestedAt,
 	}
 
 	for _, name := range order {
@@ -100,6 +106,7 @@ func (p *Pool) process(ctx context.Context, item queueItem) {
 			return
 		case errors.Is(err, processor.ErrTimeout):
 			item.TimeoutProcessor = name
+			item.RequestedAt = req.RequestedAt
 			p.retry(ctx, item)
 			return
 		case errors.Is(err, processor.ErrRejected):
